@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Results · Expert Evaluation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -13,55 +14,57 @@
   <p class="crumb"><a href="/">Expert evaluation</a> › Results</p>
   <h1>Expert evaluation results</h1>
   <p class="lead" id="status">Loading responses…</p>
-  <div class="row" style="margin-bottom:24px">
-    <button class="btn" id="csv" disabled>Download CSV</button>
-    <button class="btn sec" id="json" disabled>Download JSON</button>
-    <label class="btn sec" style="cursor:pointer">Add downloaded answer files<input type="file" id="files" accept=".json,application/json" multiple hidden></label>
+  <div class="grid" style="margin-bottom:18px">
+    <div class="card"><h2>Who has submitted</h2><div class="matrix" id="matrix" style="margin-top:12px"></div></div>
+    <div class="card"><h2>Export</h2><p class="meta" style="margin:0 0 14px">Use the CSV for the report's findings tables.</p>
+      <div class="row"><button class="btn" id="csv" disabled>Download CSV</button><button class="btn sec" id="json" disabled>Download JSON</button>
+      <label class="btn sec" style="cursor:pointer">Add answer files<input type="file" id="files" accept=".json,application/json" multiple hidden></label></div></div>
   </div>
   <section id="summary"></section>
-  <section id="detail" style="margin-top:32px"></section>
+  <section id="detail" style="margin-top:28px"></section>
 </main>
 <script src="/assets/data.js"></script>
+<script src="/assets/ui.js"></script>
 <script>
 {
-const E = window.EVAL;
+const E = window.EVAL, U = window.UI;
+U.topbar('');
 let rows = [];
 const statusEl = document.getElementById('status');
-const avg = a => a.length ? (a.reduce((s, x) => s + x, 0) / a.length) : null;
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const f1 = x => x == null ? '–' : x.toFixed(1);
+const col = v => v >= 4 ? '#15803d' : v >= 3 ? '#d97706' : '#c62828';
 
 function render() {
-  statusEl.textContent = rows.length ? `${rows.length} evaluation${rows.length > 1 ? 's' : ''} so far (target: 6, two per expert).` : 'No evaluations yet.';
+  const done = new Set(rows.map(r => r.expert + '|' + r.flow));
+  statusEl.textContent = `${done.size} of 6 evaluations submitted${rows.length > done.size ? ` (${rows.length} submissions, including repeats)` : ''}.`;
   document.getElementById('csv').disabled = document.getElementById('json').disabled = !rows.length;
   const flows = Object.keys(E.flows);
+  document.getElementById('matrix').innerHTML = '<div></div>' + flows.map(f => `<div class="c" style="font-weight:600;color:var(--mute)">${E.esc(E.flows[f].short)}</div>`).join('') +
+    Object.entries(E.experts).map(([id, e]) => `<div><b>${E.esc(e.name)}</b></div>` + flows.map(f =>
+      e.made === f ? '<div class="c na">Designer</div>' : done.has(id + '|' + f) ? '<div class="c ok">✓ Done</div>' : '<div class="c todo">Waiting</div>').join('')).join('');
   document.getElementById('summary').innerHTML = flows.map(f => {
     const rs = rows.filter(r => r.flow === f); if (!rs.length) return '';
     const fl = E.flows[f];
     return `<div class="card" style="margin-bottom:16px"><h2>${E.esc(fl.title)}</h2>
-      <p class="meta" style="margin:0 0 10px">${rs.length} evaluator${rs.length > 1 ? 's' : ''}: ${rs.map(r => E.esc(r.expertName)).join(', ')} · Worst-problem severity (mean): ${f1(avg(rs.map(r => r.severity)))}</p>
-      <div class="scroll"><table class="res"><tr><th>Heuristic</th><th class="num">Mean (1–5)</th>${rs.map(r => `<th class="num">${E.esc(r.expertName)}</th>`).join('')}</tr>
-      ${fl.questions.map(([h], i) => `<tr><td>H${i + 1} · ${E.esc(h)}</td><td class="num"><b>${f1(avg(rs.map(r => r.ratings[i].rating)))}</b></td>${rs.map(r => `<td class="num">${r.ratings[i].rating}</td>`).join('')}</tr>`).join('')}
+      <p class="meta" style="margin:0 0 12px">${rs.length} evaluation${rs.length > 1 ? 's' : ''} · Mean worst-problem severity ${f1(avg(rs.map(r => r.severity)))} of 4 · Overall mean ${f1(avg(rs.flatMap(r => r.ratings.map(x => x.rating))))} of 5</p>
+      <div class="scroll"><table class="res"><tr><th>Heuristic</th><th>Mean (1–5)</th>${rs.map(r => `<th class="num">${E.esc(r.expertName)}</th>`).join('')}</tr>
+      ${fl.questions.map(([h], i) => { const a = avg(rs.map(r => r.ratings[i].rating)); return `<tr><td>H${i + 1} · ${E.esc(h)}</td><td><div class="hbar"><div class="track"><i style="width:${a / 5 * 100}%;background:${col(a)}"></i></div><b class="num">${f1(a)}</b></div></td>${rs.map(r => `<td class="num">${r.ratings[i].rating}</td>`).join('')}</tr>`; }).join('')}
       </table></div></div>`;
   }).join('');
-  document.getElementById('detail').innerHTML = rows.length ? `<h2>Answers to the open questions</h2>` + rows.map(r => `
-    <div class="card" style="margin-top:12px"><b>${E.esc(r.expertName)} · ${E.esc(E.flows[r.flow] ? E.flows[r.flow].short : r.flow)}</b>
-    <p class="meta" style="margin:4px 0 8px">${E.esc(new Date(r.submittedAt).toLocaleString())} · Completed: ${E.esc(r.completed)} · Severity: ${r.severity} · Time in prototype: ${r.session ? r.session.seconds : '–'}s · Misclicks: ${r.session ? r.session.misclicks : '–'}</p>
+  document.getElementById('detail').innerHTML = rows.length ? `<h2>Open answers</h2>` + rows.map(r => `
+    <div class="card" style="margin-top:12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${E.esc(r.expertName)}</b><span class="chip ${r.flow === 'webook' ? 'wb' : 'st'}">${E.esc(E.flows[r.flow] ? E.flows[r.flow].short : r.flow)}</span></div>
+    <p class="meta" style="margin:6px 0 10px">${E.esc(new Date(r.submittedAt).toLocaleString())} · Completed: ${E.esc(r.completed)} · Severity ${r.severity} · ${r.session ? r.session.seconds : '–'}s in prototype · ${r.session ? r.session.misclicks : '–'} misclicks</p>
     <p style="margin:0 0 6px"><b>Problems:</b> ${E.esc(r.problems)}</p>
     <p style="margin:0"><b>Suggestions:</b> ${E.esc(r.suggestions || '–')}</p></div>`).join('') : '';
 }
-
 function addRecords(list) {
-  const key = r => `${r.expert}|${r.flow}|${r.submittedAt}`;
-  const seen = new Set(rows.map(key));
+  const key = r => `${r.expert}|${r.flow}|${r.submittedAt}`, seen = new Set(rows.map(key));
   list.forEach(r => { if (r && r.ratings && !seen.has(key(r))) { rows.push(r); seen.add(key(r)); } });
   rows.sort((a, b) => String(a.submittedAt).localeCompare(String(b.submittedAt)));
   render();
 }
-
-function save(name, text, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
-}
+function save(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
 const csvCell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
 document.getElementById('csv').addEventListener('click', () => {
   const head = ['submittedAt', 'expert', 'flow', ...Array.from({ length: 10 }, (_, i) => 'H' + (i + 1)), 'completed', 'severity', 'seconds', 'misclicks', 'problems', 'suggestions'];
@@ -72,7 +75,6 @@ document.getElementById('json').addEventListener('click', () => save('expert-eva
 document.getElementById('files').addEventListener('change', async ev => {
   for (const file of ev.target.files) { try { const d = JSON.parse(await file.text()); addRecords(Array.isArray(d) ? d : [d]); } catch (e) { statusEl.textContent = `Could not read ${file.name}.`; } }
 });
-
 fetch('/api/responses', { cache: 'no-store' })
   .then(async r => { if (!r.ok) { const t = (await r.text()).trim(); throw new Error(t.startsWith('<') ? `server error (${r.status}).` : t); } return r.json(); })
   .then(addRecords)

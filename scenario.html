@@ -3,42 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Scenario · Expert Evaluation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <main class="wrap" id="main"></main>
 <script src="/assets/data.js"></script>
+<script src="/assets/ui.js"></script>
 <script>
 {
-const E = window.EVAL, m = document.getElementById('main');
+const E = window.EVAL, U = window.UI, m = document.getElementById('main');
 const me = E.param('expert'), f = E.param('flow');
+U.topbar(me);
 if (!E.experts[me] || !E.allowed(me).includes(f)) {
-  m.innerHTML = `<h1>This evaluation isn't available</h1><p class="lead">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/${E.experts[me] ? '?expert=' + me : ''}">Back to the start</a>`;
+  m.innerHTML = `<div class="card done-card"><h1>This evaluation isn't available</h1><p class="lead" style="margin:0 auto 20px">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/${E.experts[me] ? '?expert=' + me : ''}">Back to the start</a></div>`;
 } else {
   const fl = E.flows[f];
   document.title = `${fl.short} scenario · Expert Evaluation`;
-  m.innerHTML = `
-  <p class="crumb"><a href="/?expert=${me}">${E.esc(E.experts[me].name)}'s evaluations</a> › ${E.esc(fl.short)}</p>
+  m.innerHTML = `${U.stepper(2)}
+  <p class="crumb"><a href="/?expert=${me}">Your evaluations</a> › ${E.esc(fl.short)}</p>
   <span class="chip ${f === 'webook' ? 'wb' : 'st'}">${E.esc(fl.short)}</span>
   <h1 style="margin-top:10px">${E.esc(fl.title)}</h1>
-  <div class="card" style="margin-top:18px">
-    <h2>Your scenario</h2>
-    <p class="scn">${E.esc(fl.scenario)}</p>
-    <p class="goal">Goal: ${E.esc(fl.goal)}</p>
-    <p class="meta">Screens in this flow: ${E.esc(fl.screens)}</p>
+  <div class="split" style="margin-top:18px">
+    <div class="card">
+      <h2>Your scenario</h2>
+      <p class="scn">${E.esc(fl.scenario)}</p>
+      <p class="goal"><span aria-hidden="true">🎯</span><span>Goal: ${E.esc(fl.goal)}</span></p>
+      <p class="meta">Screens in this flow: ${E.esc(fl.screens)}</p>
+    </div>
+    <div class="card">
+      <div class="thumb" style="margin-bottom:16px"><img src="/assets/thumb-${f}.jpg" alt="Where the ${E.esc(fl.short)} prototype starts"></div>
+      <h2>How it works</h2>
+      <ol class="howto">
+        <li><span>Do the scenario in the prototype at the top of the next page.</span></li>
+        <li><span>Go through it again, screen by screen, with Nielsen's heuristics in mind.</span></li>
+        <li><span>Answer 13 short questions (most are one click) and describe the problems you found.</span></li>
+      </ol>
+    </div>
   </div>
-  <div class="card" style="margin-top:16px">
-    <h2>How to evaluate</h2>
-    <ol style="margin:6px 0 0;padding-left:22px">
-      <li>Work through the scenario in the prototype at the top of the next page.</li>
-      <li>Go through it a second time, screen by screen, with Nielsen's heuristics in mind.</li>
-      <li>Answer the 10 heuristic questions and describe the most serious problems you found.</li>
-    </ol>
-  </div>
-  <p style="margin-top:22px"><a class="btn" href="/evaluate.html?expert=${me}&flow=${f}">Open the prototype and questionnaire →</a></p>`;
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn" href="/evaluate.html?expert=${me}&flow=${f}">Open the prototype and questionnaire →</a><a class="btn sec" href="/?expert=${me}">Back</a></div>`;
 }
 }
 </script>
