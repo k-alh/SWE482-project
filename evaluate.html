@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluate · Expert Evaluation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script src="/assets/data.js"></script>
+<script>
+{
+const E = window.EVAL, m = document.getElementById('main');
+const me = E.param('expert'), f = E.param('flow');
+let protoLog = { log: [], misclicks: 0, seconds: 0, screen: '' };
+
+if (!E.experts[me] || !E.allowed(me).includes(f)) {
+  m.innerHTML = `<h1>This evaluation isn't available</h1><p class="lead">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/">Back to the start</a>`;
+} else {
+  const fl = E.flows[f], ex = E.experts[me];
+  document.title = `Evaluate ${fl.short} · Expert Evaluation`;
+  const q = fl.questions.map(([h, s], i) => `
+    <div class="q" id="q${i}">
+      <div class="h">H${i + 1} · ${E.esc(h)}</div>
+      <p>${E.esc(s)}</p>
+      <div class="scale" role="radiogroup" aria-label="H${i + 1}">${E.likert.map((l, v) =>
+        `<label><input type="radio" name="h${i}" value="${v + 1}" required><span>${v + 1}<br>${E.esc(l)}</span></label>`).join('')}</div>
+    </div>`).join('');
+
+  m.innerHTML = `
+  <p class="crumb"><a href="/?expert=${me}">${E.esc(ex.name)}'s evaluations</a> › <a href="/scenario.html?expert=${me}&flow=${f}">${E.esc(fl.short)} scenario</a> › Evaluate</p>
+  <h1>${E.esc(fl.title)}</h1>
+  <p class="sticky-note"><b>Scenario:</b> ${E.esc(fl.scenario)} <b>Goal:</b> ${E.esc(fl.goal)}</p>
+  <div id="fw"><iframe class="frame" id="proto" title="Functional prototype" src="/prototype.html?task=${fl.task}&embed=1"></iframe></div>
+  <p class="meta">Use <b>Restart task</b> above the prototype to start over. Your clicks are logged and sent with your answers.</p>
+
+  <form id="form" class="card" style="margin-top:28px" novalidate>
+    <h2>Heuristic questionnaire</h2>
+    <p class="meta" style="margin:0 0 6px">Rate how well the prototype meets each heuristic. 1 = strongly disagree, 5 = strongly agree.</p>
+    ${q}
+    <div class="q" id="qDone">
+      <div class="h">Task outcome</div>
+      <p>Were you able to complete the scenario?</p>
+      <div class="row">${['Yes, easily', 'Yes, with some difficulty', 'No'].map(o => `<label><input type="radio" name="completed" value="${o}" required>${o}</label>`).join('')}</div>
+    </div>
+    <div class="q" id="qSev">
+      <div class="h">Severity</div>
+      <p>How severe is the most serious usability problem you found? (Nielsen's severity scale)</p>
+      <div class="row">${E.severity.map((o, v) => `<label><input type="radio" name="severity" value="${v}" required>${E.esc(o)}</label>`).join('')}</div>
+    </div>
+    <div class="q" id="qOpen1">
+      <div class="h">Open question 1</div>
+      <p>Describe the most important usability problems you found. For each, say which screen (for example W2 or S3), which heuristic it breaks, and why.</p>
+      <textarea name="problems" id="problems" required></textarea>
+    </div>
+    <div class="q" id="qOpen2">
+      <div class="h">Open question 2 (optional)</div>
+      <p>What would you change or add to improve this flow?</p>
+      <textarea name="suggestions" id="suggestions"></textarea>
+    </div>
+    <div id="formErr" class="err" role="alert"></div>
+    <p style="margin-top:16px"><button class="btn" type="submit" id="send">Submit evaluation</button></p>
+    <div id="result"></div>
+  </form>`;
+
+  const fr = document.getElementById('proto'), fw = document.getElementById('fw');
+  const size = new ResizeObserver(() => { fr.style.height = Math.round(fw.clientWidth * 9 / 16 + 58) + 'px'; });
+  size.observe(fw);
+  window.addEventListener('message', ev => {
+    if (ev.source === fr.contentWindow && ev.data && ev.data.type === 'proto-log') protoLog = ev.data;
+  });
+
+  const form = document.getElementById('form');
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const fd = new FormData(form), missing = [];
+    document.querySelectorAll('.miss').forEach(x => x.classList.remove('miss'));
+    const ratings = fl.questions.map(([h], i) => { const v = fd.get('h' + i); if (!v) missing.push('q' + i); return { heuristic: h, rating: v ? Number(v) : null }; });
+    if (!fd.get('completed')) missing.push('qDone');
+    if (fd.get('severity') === null) missing.push('qSev');
+    if (!String(fd.get('problems') || '').trim()) missing.push('qOpen1');
+    const errEl = document.getElementById('formErr');
+    if (missing.length) {
+      missing.forEach(id => document.getElementById(id).classList.add('miss'));
+      errEl.textContent = `Please answer ${missing.length} more question${missing.length > 1 ? 's' : ''} (outlined in red).`;
+      document.getElementById(missing[0]).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    errEl.textContent = '';
+    const payload = {
+      expert: me, expertName: ex.name, flow: f, flowTitle: fl.title,
+      submittedAt: new Date().toISOString(),
+      ratings, completed: fd.get('completed'), severity: Number(fd.get('severity')),
+      problems: String(fd.get('problems')).trim(), suggestions: String(fd.get('suggestions') || '').trim(),
+      session: { seconds: protoLog.seconds, misclicks: protoLog.misclicks, lastScreen: protoLog.screen, log: protoLog.log }
+    };
+    const btn = document.getElementById('send'), out = document.getElementById('result');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    let ok = false, why = '';
+    try {
+      const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      ok = r.ok; if (!ok) { const t = (await r.text()).trim(); why = t.startsWith('<') ? `Server error (${r.status}).` : t.slice(0, 200); }
+    } catch (e) { why = 'Could not reach the server.'; }
+    btn.textContent = 'Submit evaluation';
+    if (ok) {
+      E.markDone(me, f);
+      out.innerHTML = `<div class="msg ok"><b>Thanks, ${E.esc(ex.name)}. Your evaluation is saved.</b><br>${E.allowed(me).filter(x => x !== f).map(x => `Next: <a href="/scenario.html?expert=${me}&flow=${x}">${E.esc(E.flows[x].short)}</a>`).join('')} · <a href="/?expert=${me}">Back to your list</a></div>`;
+      btn.disabled = true;
+    } else {
+      btn.disabled = false;
+      const blob = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      out.innerHTML = `<div class="msg warn"><b>Your answers could not be saved online.</b> ${E.esc(why)}<br>Download them and send the file to the team instead, so nothing is lost.<p style="margin:12px 0 0"><a class="btn" download="evaluation-${me}-${f}.json" href="${blob}">Download my answers</a></p></div><pre class="dump">${E.esc(JSON.stringify(payload, null, 2))}</pre>`;
+    }
+  });
+}
+}
+</script>
+</body>
+</html>
