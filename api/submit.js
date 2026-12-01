@@ -8,7 +8,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).send('Use POST');
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)) {
     return res.status(503).send('Storage is not connected yet (no Blob store linked to this project).');
   }
   let body = req.body;

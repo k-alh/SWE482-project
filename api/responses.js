@@ -1,7 +1,7 @@
 import { readAll } from './_store.js';
 
 export default async function handler(req, res) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)) {
     return res.status(503).send('Storage is not connected yet (no Blob store linked to this project).');
   }
   try {
