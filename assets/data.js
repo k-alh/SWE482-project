@@ -69,6 +69,49 @@ window.EVAL = {
   },
   likert: ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'],
   severity: ['0 · Not a problem', '1 · Cosmetic', '2 · Minor', '3 · Major', '4 · Catastrophe'],
+  user: {
+    // Three task orders (Latin square) so no task always comes first.
+    orders: [['webook', 'subscribe', 'compare'], ['subscribe', 'compare', 'webook'], ['compare', 'webook', 'subscribe']],
+    tasks: {
+      webook: {
+        title: 'Book match tickets on Webook',
+        text: 'Book 3 seats in Zone 1 for the Al Ahli vs Al Taawoun match. You are finished when you see your booking confirmation.',
+        success: s => s.scr === 'W4' && s.zone === 'z1' && s.qty === 3
+      },
+      subscribe: {
+        title: 'Subscribe to an stc plan',
+        text: 'Subscribe online to an stc plan with at least 25GB of data. You want a new number, delivered to Jeddah. Use the name Sara Ahmed and the mobile number 0551234567. You are finished when your order is placed.',
+        success: s => s.scr === 'S4' && (s.plan === 'l' || s.plan === 'x') && s.city === 'Jeddah' && s.num === 'new'
+      },
+      compare: {
+        title: 'Compare two stc plans',
+        text: 'Compare the plans mofawtar 2 lite and mofawtar 2 extra. Pick the one with more minutes to other networks and start subscribing to it. You are finished when you reach the details form.',
+        success: s => (s.scr === 'S3' || s.scr === 'S4') && s.plan === 'x'
+      }
+    },
+    seq: ['Very difficult', '', '', 'Neutral', '', '', 'Very easy'],
+    sus: [
+      'I think that I would like to use this system frequently.',
+      'I found the system unnecessarily complex.',
+      'I thought the system was easy to use.',
+      'I think that I would need the support of a technical person to be able to use this system.',
+      'I found the various functions in this system were well integrated.',
+      'I thought there was too much inconsistency in this system.',
+      'I would imagine that most people would learn to use this system very quickly.',
+      'I found the system very cumbersome to use.',
+      'I felt very confident using the system.',
+      'I needed to learn a lot of things before I could get going with this system.'
+    ],
+    background: [
+      ['age', 'Age', ['18–24', '25–34', '35–44', '45–54', '55+']],
+      ['gender', 'Gender', ['Male', 'Female', 'Prefer not to say']],
+      ['tickets', 'How often do you book event tickets online?', ['Never', 'A few times a year', 'Monthly', 'Weekly']],
+      ['plans', 'How often do you manage a mobile plan online (website or app)?', ['Never', 'A few times a year', 'Monthly', 'Weekly']],
+      ['webook', 'Have you used Webook before?', ['Yes', 'No']],
+      ['stc', 'Are you an stc customer?', ['Yes', 'No', 'Not sure']]
+    ],
+    susScore(a) { return a.reduce((s, v, i) => s + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5; }
+  },
   allowed(expertId) {
     const e = this.experts[expertId];
     return e ? Object.keys(this.flows).filter(f => f !== e.made) : [];

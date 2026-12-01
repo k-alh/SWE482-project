@@ -1,16 +1,16 @@
 // Shared page chrome: top bar, step tracker and submission status.
 window.UI = {
   STEPS: ['Who are you', 'Choose prototype', 'Read scenario', 'Evaluate', 'Done'],
-  topbar(expertId) {
+  topbar(expertId, label) {
     const E = window.EVAL, ex = E.experts[expertId];
-    const who = ex ? `<div class="who"><span class="av">${E.esc(ex.name[0])}</span><span>${E.esc(ex.name)} · <a href="/">switch</a></span></div>` : '';
+    const who = ex ? `<div class="who"><span class="av">${E.esc(ex.name[0])}</span><span>${E.esc(ex.name)} · <a href="/experts.html">switch</a></span></div>` : (label ? `<div class="who">${E.esc(label)}</div>` : '');
     const el = document.createElement('header');
     el.className = 'topbar';
-    el.innerHTML = `<div class="wrap"><a class="brand" href="${ex ? '/?expert=' + expertId : '/'}"><span class="mark">HE</span><span><b>Expert evaluation</b><span>SWE482 · Flawed Flows, Better Fixes</span></span></a>${who}</div>`;
+    el.innerHTML = `<div class="wrap"><a class="brand" href="/"><span class="mark">FF</span><span><b>Usability evaluation</b><span>SWE482 · Flawed Flows, Better Fixes</span></span></a>${who}</div>`;
     document.body.prepend(el);
   },
-  stepper(now) {
-    return `<ol class="steps" aria-label="Progress">${this.STEPS.map((s, i) =>
+  stepper(now, steps) {
+    return `<ol class="steps" aria-label="Progress">${(steps || this.STEPS).map((s, i) =>
       `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"${i === now ? ' aria-current="step"' : ''}><span>${s}</span></li>`).join('')}</ol>`;
   },
   // Which (expert, flow) pairs are submitted: server records plus this browser's record.

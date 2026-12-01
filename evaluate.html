@@ -21,7 +21,7 @@ let protoLog = { log: [], misclicks: 0, seconds: 0, screen: '' };
 U.topbar(me);
 
 if (!E.experts[me] || !E.allowed(me).includes(f)) {
-  m.innerHTML = `<div class="card done-card"><h1>This evaluation isn't available</h1><p class="lead" style="margin:0 auto 20px">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/">Back to the start</a></div>`;
+  m.innerHTML = `<div class="card done-card"><h1>This evaluation isn't available</h1><p class="lead" style="margin:0 auto 20px">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/experts.html">Back to the start</a></div>`;
 } else {
   const fl = E.flows[f], ex = E.experts[me];
   document.title = `Evaluate ${fl.short} · Expert Evaluation`;
@@ -37,7 +37,7 @@ if (!E.experts[me] || !E.allowed(me).includes(f)) {
     </div>`).join('');
 
   m.innerHTML = `${U.stepper(3)}
-  <p class="crumb"><a href="/?expert=${me}">Your evaluations</a> › <a href="/scenario.html?expert=${me}&flow=${f}">${E.esc(fl.short)} scenario</a> › Evaluate</p>
+  <p class="crumb"><a href="/experts.html?expert=${me}">Your evaluations</a> › <a href="/scenario.html?expert=${me}&flow=${f}">${E.esc(fl.short)} scenario</a> › Evaluate</p>
   <h1>${E.esc(fl.title)}</h1>
   <div class="reminder"><span aria-hidden="true">🎯</span><div><b>Scenario.</b> ${E.esc(fl.scenario)}<br><b>Goal:</b> ${E.esc(fl.goal)}</div></div>
   <div class="framebox" id="fw"><iframe class="frame" id="proto" title="Functional prototype" src="/prototype.html?task=${fl.task}&embed=1"></iframe></div>
@@ -148,7 +148,7 @@ if (!E.experts[me] || !E.allowed(me).includes(f)) {
       const left = E.allowed(me).filter(x => !st.done.has(me + '|' + x));
       m.innerHTML = `${U.stepper(4)}<div class="card done-card"><div class="big">✓</div><h1>Thanks, ${E.esc(ex.name)}. Your evaluation is saved.</h1>
         <p class="lead" style="margin:0 auto 22px">${E.esc(fl.title)} · ${E.allowed(me).length - left.length} of 2 done.</p>
-        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">${left.length ? `<a class="btn" href="/scenario.html?expert=${me}&flow=${left[0]}">Next: ${E.esc(E.flows[left[0]].short)} →</a>` : '<a class="btn" href="/results.html">See the results</a>'}<a class="btn sec" href="/?expert=${me}">Back to your list</a></div></div>`;
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">${left.length ? `<a class="btn" href="/scenario.html?expert=${me}&flow=${left[0]}">Next: ${E.esc(E.flows[left[0]].short)} →</a>` : '<a class="btn" href="/results.html">See the results</a>'}<a class="btn sec" href="/experts.html?expert=${me}">Back to your list</a></div></div>`;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       btn.disabled = false; btn.textContent = 'Submit evaluation';

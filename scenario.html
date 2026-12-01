@@ -19,12 +19,12 @@ const E = window.EVAL, U = window.UI, m = document.getElementById('main');
 const me = E.param('expert'), f = E.param('flow');
 U.topbar(me);
 if (!E.experts[me] || !E.allowed(me).includes(f)) {
-  m.innerHTML = `<div class="card done-card"><h1>This evaluation isn't available</h1><p class="lead" style="margin:0 auto 20px">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/${E.experts[me] ? '?expert=' + me : ''}">Back to the start</a></div>`;
+  m.innerHTML = `<div class="card done-card"><h1>This evaluation isn't available</h1><p class="lead" style="margin:0 auto 20px">Each expert can only evaluate the two prototypes they did not design.</p><a class="btn" href="/experts.html${E.experts[me] ? '?expert=' + me : ''}">Back to the start</a></div>`;
 } else {
   const fl = E.flows[f];
   document.title = `${fl.short} scenario · Expert Evaluation`;
   m.innerHTML = `${U.stepper(2)}
-  <p class="crumb"><a href="/?expert=${me}">Your evaluations</a> › ${E.esc(fl.short)}</p>
+  <p class="crumb"><a href="/experts.html?expert=${me}">Your evaluations</a> › ${E.esc(fl.short)}</p>
   <span class="chip ${f === 'webook' ? 'wb' : 'st'}">${E.esc(fl.short)}</span>
   <h1 style="margin-top:10px">${E.esc(fl.title)}</h1>
   <div class="split" style="margin-top:18px">
@@ -44,7 +44,7 @@ if (!E.experts[me] || !E.allowed(me).includes(f)) {
       </ol>
     </div>
   </div>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn" href="/evaluate.html?expert=${me}&flow=${f}">Open the prototype and questionnaire →</a><a class="btn sec" href="/?expert=${me}">Back</a></div>`;
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn" href="/evaluate.html?expert=${me}&flow=${f}">Open the prototype and questionnaire →</a><a class="btn sec" href="/experts.html?expert=${me}">Back</a></div>`;
 }
 }
 </script>

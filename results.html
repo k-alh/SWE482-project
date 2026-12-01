@@ -22,6 +22,11 @@
   </div>
   <section id="summary"></section>
   <section id="detail" style="margin-top:28px"></section>
+  <h1 style="margin-top:48px">User evaluation results</h1>
+  <p class="lead" id="ustatus">Loading participant sessions…</p>
+  <div class="row" style="margin-bottom:18px"><button class="btn" id="ucsv" disabled>Download participants CSV</button><button class="btn sec" id="ujson" disabled>Download JSON</button></div>
+  <section id="usummary"></section>
+  <section id="udetail" style="margin-top:24px"></section>
 </main>
 <script src="/assets/data.js"></script>
 <script src="/assets/ui.js"></script>
@@ -60,7 +65,7 @@ function render() {
 }
 function addRecords(list) {
   const key = r => `${r.expert}|${r.flow}|${r.submittedAt}`, seen = new Set(rows.map(key));
-  list.forEach(r => { if (r && r.ratings && !seen.has(key(r))) { rows.push(r); seen.add(key(r)); } });
+  list.forEach(r => { if (r && r.type === 'user') { window.addUsers && window.addUsers([r]); return; } if (r && r.ratings && !seen.has(key(r))) { rows.push(r); seen.add(key(r)); } });
   rows.sort((a, b) => String(a.submittedAt).localeCompare(String(b.submittedAt)));
   render();
 }
@@ -79,6 +84,52 @@ fetch('/api/responses', { cache: 'no-store' })
   .then(async r => { if (!r.ok) { const t = (await r.text()).trim(); throw new Error(t.startsWith('<') ? `server error (${r.status}).` : t); } return r.json(); })
   .then(addRecords)
   .catch(e => { render(); statusEl.textContent = 'Online storage is not available: ' + e.message + ' You can still add downloaded answer files.'; });
+}
+</script>
+<script>
+{
+const E = window.EVAL, C = E.user;
+let users = [];
+const st = document.getElementById('ustatus');
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const f1 = x => x == null ? '–' : x.toFixed(1);
+const pct = x => x == null ? '–' : Math.round(x * 100) + '%';
+function render() {
+  st.textContent = users.length ? `${users.length} participant session${users.length > 1 ? 's' : ''}.` : 'No participant sessions yet.';
+  document.getElementById('ucsv').disabled = document.getElementById('ujson').disabled = !users.length;
+  if (!users.length) { document.getElementById('usummary').innerHTML = ''; document.getElementById('udetail').innerHTML = ''; return; }
+  const flows = Object.keys(C.tasks), sus = users.map(u => u.susScore);
+  const taskRows = flows.map(f => { const ts = users.map(u => u.tasks.find(t => t.flow === f)).filter(Boolean);
+    return `<tr><td>${E.esc(C.tasks[f].title)}</td><td class="num">${ts.length}</td><td class="num"><b>${pct(avg(ts.map(t => t.success ? 1 : 0)))}</b></td><td class="num">${f1(avg(ts.map(t => t.seconds)))}s</td><td class="num">${f1(avg(ts.map(t => t.misclicks)))}</td><td class="num">${f1(avg(ts.map(t => t.seq)))} / 7</td></tr>`; }).join('');
+  const bg = C.background.map(([k, label, opts]) => `<tr><td>${E.esc(label)}</td><td>${opts.map(o => { const n = users.filter(u => u.background && u.background[k] === o).length; return n ? `${E.esc(o)}: ${n}` : ''; }).filter(Boolean).join(' · ')}</td></tr>`).join('');
+  document.getElementById('usummary').innerHTML = `
+  <div class="grid" style="margin-bottom:16px">
+    <div class="card"><h2>System Usability Scale</h2><p style="font-size:40px;font-weight:800;margin:6px 0 0">${f1(avg(sus))}<span class="meta" style="font-size:16px;font-weight:500"> / 100 mean</span></p><p class="meta">Range ${Math.min(...sus)}–${Math.max(...sus)} · 68 is the usual benchmark average</p></div>
+    <div class="card"><h2>Sessions</h2><p class="meta" style="margin:6px 0 0">${['In person', 'Remote (video call)', 'On my own'].map(x => `${x}: ${users.filter(u => u.setting === x).length}`).join(' · ')}</p><p class="meta">${['Khalid', 'Ammar', 'Abdulelah', 'No facilitator'].map(x => `${x}: ${users.filter(u => u.facilitator === x).length}`).join(' · ')}</p></div>
+  </div>
+  <div class="card" style="margin-bottom:16px"><h2>Tasks</h2><div class="scroll"><table class="res"><tr><th>Task</th><th>n</th><th>Success</th><th>Mean time</th><th>Mean misclicks</th><th>Mean ease (SEQ)</th></tr>${taskRows}</table></div>
+  <p class="meta">Success is checked automatically from where the participant ended in the prototype.</p></div>
+  <div class="card"><h2>Participants</h2><div class="scroll"><table class="res">${bg}</table></div></div>`;
+  document.getElementById('udetail').innerHTML = '<h2>Participant comments</h2>' + users.map(u => `<div class="card" style="margin-top:12px"><b>${E.esc(u.participant)}</b>
+    <p class="meta" style="margin:4px 0 8px">${E.esc(new Date(u.submittedAt).toLocaleString())} · SUS ${u.susScore} · ${u.tasks.map(t => `${E.esc(C.tasks[t.flow].title)}: ${t.success ? '✓' : '✗'} ${t.seconds}s, ease ${t.seq}`).join(' · ')}</p>
+    <p style="margin:0 0 6px"><b>Liked:</b> ${E.esc(u.open.liked)}</p><p style="margin:0 0 6px"><b>Confusing:</b> ${E.esc(u.open.confusing)}</p><p style="margin:0 0 6px"><b>Would change:</b> ${E.esc(u.open.change || '–')}</p>
+    ${u.tasks.filter(t => t.comment).map(t => `<p class="meta" style="margin:0">${E.esc(C.tasks[t.flow].title)}: ${E.esc(t.comment)}</p>`).join('')}</div>`).join('');
+}
+window.addUsers = list => { const seen = new Set(users.map(u => u.participant + u.submittedAt)); list.forEach(u => { if (u && u.type === 'user' && !seen.has(u.participant + u.submittedAt)) { users.push(u); seen.add(u.participant + u.submittedAt); } }); render(); };
+const cell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+function save(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+document.getElementById('ucsv').addEventListener('click', () => {
+  const flows = Object.keys(C.tasks);
+  const head = ['participant', 'submittedAt', 'facilitator', 'setting', ...C.background.map(b => b[0]), 'order', ...flows.flatMap(f => [f + '_success', f + '_seconds', f + '_misclicks', f + '_seq', f + '_gaveUp']), ...C.sus.map((_, i) => 'SUS' + (i + 1)), 'susScore', 'liked', 'confusing', 'change'];
+  const lines = users.map(u => [u.participant, u.submittedAt, u.facilitator, u.setting, ...C.background.map(b => u.background[b[0]]), u.order.join('>'),
+    ...flows.flatMap(f => { const t = u.tasks.find(x => x.flow === f) || {}; return [t.success ? 1 : 0, t.seconds, t.misclicks, t.seq, t.gaveUp ? 1 : 0]; }), ...u.sus, u.susScore, u.open.liked, u.open.confusing, u.open.change].map(cell).join(','));
+  save('user-evaluation.csv', '﻿' + [head.join(','), ...lines].join('\n'), 'text/csv');
+});
+document.getElementById('ujson').addEventListener('click', () => save('user-evaluation.json', JSON.stringify(users, null, 2), 'application/json'));
+fetch('/api/responses?type=user', { cache: 'no-store' })
+  .then(async r => { if (!r.ok) { const t = (await r.text()).trim(); throw new Error(t.startsWith('<') ? `server error (${r.status}).` : t); } return r.json(); })
+  .then(window.addUsers)
+  .catch(e => { render(); st.textContent = 'Online storage is not available: ' + e.message + ' You can add downloaded participant files with "Add answer files" above.'; });
 }
 </script>
 </body>

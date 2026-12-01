@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Participant Session · Usability Evaluation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+.seq{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.seq label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;font-size:12px;color:var(--mute);padding:10px 2px;cursor:pointer;min-height:60px;border-left:1px solid var(--line2);background:#fff}
+.seq label:first-child{border-left:0}
+.seq label:hover{background:#f6f8fb}
+.seq input{position:absolute;opacity:0;pointer-events:none}
+.seq label b{font-size:18px;color:var(--ink)}
+.seq label:has(input:checked){background:var(--acc);color:#fff}.seq label:has(input:checked) b{color:#fff}
+.seq label:has(input:focus-visible){outline:3px solid #93b4f5;outline-offset:-3px}
+.taskcard{border-left:4px solid var(--acc)}
+.taskcard .tt{font-size:20px;line-height:1.55;margin:6px 0 0}
+.consent{display:flex;gap:12px;align-items:flex-start;font-size:16px;cursor:pointer}
+.consent input{width:22px;height:22px;accent-color:var(--acc);margin-top:2px;flex:none}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+@media(max-width:600px){.seq{grid-template-columns:repeat(7,minmax(0,1fr))}.seq label span{display:none}}
+</style>
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<footer class="foot">SWE482 Human-Computer Interaction · King Saud University · Your answers are anonymous.</footer>
+<script src="/assets/data.js"></script>
+<script src="/assets/ui.js"></script>
+<script>
+{
+const E = window.EVAL, U = window.UI, C = E.user, m = document.getElementById('main');
+const STEPS = ['Welcome', 'Task 1', 'Task 2', 'Task 3', 'Questionnaire', 'Done'];
+const KEY = 'ff-user-session';
+U.topbar('', 'Participant session');
+
+const fresh = () => ({
+  id: 'P-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+  order: C.orders[Math.floor(Math.random() * C.orders.length)],
+  stage: 'welcome', ti: 0, phase: 'brief', startedAt: null,
+  background: {}, facilitator: '', setting: '', tasks: [], sus: [], open: {}
+});
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let protoLog = { log: [], misclicks: 0, state: null };
+window.addEventListener('message', ev => { const fr = document.getElementById('proto'); if (fr && ev.source === fr.contentWindow && ev.data && ev.data.type === 'proto-log') protoLog = ev.data; });
+
+const radios = (name, opts, val) => `<div class="row">${opts.map(o => `<label><input type="radio" name="${name}" value="${E.esc(o)}"${val === o ? ' checked' : ''}>${E.esc(o)}</label>`).join('')}</div>`;
+const stepNow = () => S.stage === 'welcome' ? 0 : S.stage === 'task' ? 1 + S.ti : S.stage === 'sus' || S.stage === 'open' ? 4 : 5;
+function frame(inner) { m.innerHTML = U.stepper(stepNow(), STEPS) + inner; window.scrollTo({ top: 0 }); }
+function bad(ids, msg) {
+  document.querySelectorAll('.miss').forEach(x => x.classList.remove('miss'));
+  ids.forEach(id => document.getElementById(id).classList.add('miss'));
+  document.getElementById('err').textContent = msg;
+  document.getElementById(ids[0]).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function welcome() {
+  frame(`<h1>Welcome, and thank you for helping</h1>
+  <p class="lead">You'll try three short tasks on a prototype of redesigned Webook and stc pages, then answer a few questions. There are no right or wrong answers: we are testing the design, not you. Please say your thoughts out loud as you go.</p>
+  <form id="f" novalidate>
+    <div class="q" id="qc"><div class="h"><span class="n">1</span>Consent</div>
+      <label class="consent"><input type="checkbox" name="consent"${S.consent ? ' checked' : ''}><span>I agree to take part in this SWE482 usability study at King Saud University. I understand the prototype is being tested, not me, that I can stop at any time, and that my answers are used only for this course project without my name.</span></label></div>
+    <div class="q" id="qf"><div class="h"><span class="n">2</span>Session details (the facilitator fills this in)</div>
+      <p style="margin-bottom:8px">Facilitator</p>${radios('facilitator', ['Khalid', 'Ammar', 'Abdulelah', 'No facilitator'], S.facilitator)}
+      <p style="margin:14px 0 8px">Setting</p>${radios('setting', ['In person', 'Remote (video call)', 'On my own'], S.setting)}</div>
+    ${C.background.map(([k, label, opts], i) => `<div class="q" id="qb${i}"><div class="h"><span class="n">${i + 3}</span>About you</div><p>${E.esc(label)}</p>${radios('b_' + k, opts, S.background[k])}</div>`).join('')}
+    <div id="err" class="err" role="alert"></div>
+    <div class="actions"><button class="btn" type="submit">Start the first task →</button><span class="meta" style="margin:0">Participant ${E.esc(S.id)}</span></div>
+  </form>`);
+  document.getElementById('f').addEventListener('submit', ev => {
+    ev.preventDefault(); const fd = new FormData(ev.target), miss = [];
+    if (!fd.get('consent')) miss.push('qc');
+    if (!fd.get('facilitator') || !fd.get('setting')) miss.push('qf');
+    C.background.forEach(([k], i) => { if (!fd.get('b_' + k)) miss.push('qb' + i); });
+    if (miss.length) return bad(miss, `Please answer ${miss.length} more question${miss.length > 1 ? 's' : ''} (outlined in red).`);
+    S.consent = true; S.facilitator = fd.get('facilitator'); S.setting = fd.get('setting');
+    C.background.forEach(([k]) => { S.background[k] = fd.get('b_' + k); });
+    S.stage = 'task'; S.ti = 0; S.phase = 'brief'; persist(); render();
+  });
+}
+
+function task() {
+  const f = S.order[S.ti], T = C.tasks[f];
+  if (S.phase === 'brief') {
+    frame(`<p class="crumb">Task ${S.ti + 1} of 3</p><h1>${E.esc(T.title)}</h1>
+    <div class="card taskcard"><h2>Your task</h2><p class="tt">${E.esc(T.text)}</p></div>
+    <p class="meta">Read the task, then press Start. The prototype opens below and the timer starts. When you think you're done, press <b>I've finished</b>.</p>
+    <div class="actions"><button class="btn" id="go">Start task ${S.ti + 1} →</button></div>`);
+    document.getElementById('go').addEventListener('click', () => { S.phase = 'doing'; S.startedAt = Date.now(); persist(); render(); });
+  } else if (S.phase === 'doing') {
+    protoLog = { log: [], misclicks: 0, state: null };
+    frame(`<p class="crumb">Task ${S.ti + 1} of 3</p>
+    <div class="reminder" style="align-items:center;flex-wrap:wrap"><span aria-hidden="true">🎯</span><div style="flex:1;min-width:240px"><b>${E.esc(T.title)}.</b> ${E.esc(T.text)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fin">I've finished</button><button class="btn sec" id="quit">I can't finish</button></div></div>
+    <div class="framebox" id="fw"><iframe class="frame" id="proto" title="Prototype" src="/prototype.html?task=${E.flows[f].task}&embed=1&bare=1"></iframe></div>`);
+    const fr = document.getElementById('proto'), fw = document.getElementById('fw');
+    new ResizeObserver(() => { fr.style.height = Math.round((fw.clientWidth - 24) * 9 / 16 + 58) + 'px'; }).observe(fw);
+    const end = gaveUp => {
+      const st = protoLog.state || {};
+      S.tasks[S.ti] = { flow: f, position: S.ti + 1, gaveUp, success: !gaveUp && !!T.success(st), seconds: Math.round((Date.now() - S.startedAt) / 1000),
+        misclicks: protoLog.misclicks || 0, finalScreen: st.scr || '', finalState: st, log: protoLog.log || [] };
+      S.phase = 'rate'; persist(); render();
+    };
+    document.getElementById('fin').addEventListener('click', () => end(false));
+    document.getElementById('quit').addEventListener('click', () => end(true));
+  } else {
+    const t = S.tasks[S.ti];
+    frame(`<p class="crumb">Task ${S.ti + 1} of 3 · done</p><h1>How did that go?</h1>
+    <form id="f" novalidate>
+      <div class="q" id="qs"><div class="h"><span class="n">Ease</span>${E.esc(T.title)}</div>
+        <p>Overall, how difficult or easy was this task?</p>
+        <div class="seq" role="radiogroup" aria-label="Ease">${C.seq.map((l, v) => `<label><input type="radio" name="seq" value="${v + 1}"${t.seq === v + 1 ? ' checked' : ''}><b>${v + 1}</b><span>${E.esc(l)}</span></label>`).join('')}</div></div>
+      <div class="q"><div class="h"><span class="n">Optional</span>Comments</div><p>Was anything confusing or surprising?</p><textarea name="c">${E.esc(t.comment || '')}</textarea></div>
+      <div id="err" class="err" role="alert"></div>
+      <div class="actions"><button class="btn" type="submit">${S.ti < 2 ? `Next: task ${S.ti + 2} →` : 'Continue to the questionnaire →'}</button></div>
+    </form>`);
+    document.getElementById('f').addEventListener('submit', ev => {
+      ev.preventDefault(); const fd = new FormData(ev.target);
+      if (!fd.get('seq')) return bad(['qs'], 'Please choose a number from 1 to 7.');
+      t.seq = Number(fd.get('seq')); t.comment = String(fd.get('c') || '').trim();
+      if (S.ti < 2) { S.ti++; S.phase = 'brief'; } else S.stage = 'sus';
+      persist(); render();
+    });
+  }
+}
+
+function sus() {
+  frame(`<h1>About the prototype as a whole</h1>
+  <p class="lead">Think about all three tasks together. Rate each statement from 1 (strongly disagree) to 5 (strongly agree).</p>
+  <form id="f" novalidate>
+    ${C.sus.map((s, i) => `<div class="q" id="s${i}"><div class="h"><span class="n">${i + 1}/10</span>Statement<span class="tick">✓ Answered</span></div><p>${E.esc(s)}</p>
+      <div class="scale">${E.likert.map((l, v) => `<label><input type="radio" name="s${i}" value="${v + 1}"${S.sus[i] === v + 1 ? ' checked' : ''}><b>${v + 1}</b><span>${E.esc(l)}</span></label>`).join('')}</div></div>`).join('')}
+    <div class="submitbar"><span id="bt" class="meta" style="margin:0;white-space:nowrap"></span><div class="track"><i id="bf"></i></div><button class="btn" type="submit">Continue →</button></div>
+    <div id="err" class="err" role="alert"></div>
+  </form>`);
+  const f = document.getElementById('f');
+  const upd = () => { const fd = new FormData(f); let n = 0; C.sus.forEach((_, i) => { const ok = !!fd.get('s' + i); if (ok) n++; document.getElementById('s' + i).classList.toggle('answered', ok); });
+    document.getElementById('bt').textContent = `${n} of 10 answered`; document.getElementById('bf').style.width = n * 10 + '%'; };
+  f.addEventListener('change', upd); upd();
+  f.addEventListener('submit', ev => {
+    ev.preventDefault(); const fd = new FormData(f), miss = C.sus.map((_, i) => 's' + i).filter(id => !fd.get(id));
+    if (miss.length) return bad(miss, `Please rate ${miss.length} more statement${miss.length > 1 ? 's' : ''}.`);
+    S.sus = C.sus.map((_, i) => Number(fd.get('s' + i))); S.stage = 'open'; persist(); render();
+  });
+}
+
+function openQs() {
+  frame(`<h1>Last few questions</h1><p class="lead">A sentence or two is plenty.</p>
+  <form id="f" novalidate>
+    <div class="q" id="o1"><div class="h"><span class="n">1</span>What worked</div><p>What did you find easiest or like most?</p><textarea name="liked">${E.esc(S.open.liked || '')}</textarea></div>
+    <div class="q" id="o2"><div class="h"><span class="n">2</span>What didn't</div><p>What was most confusing or frustrating?</p><textarea name="confusing">${E.esc(S.open.confusing || '')}</textarea></div>
+    <div class="q"><div class="h"><span class="n">3</span>Optional</div><p>If you could change one thing, what would it be?</p><textarea name="change">${E.esc(S.open.change || '')}</textarea></div>
+    <div id="err" class="err" role="alert"></div>
+    <div class="actions"><button class="btn" type="submit" id="send">Submit my answers</button></div>
+    <div id="result"></div>
+  </form>`);
+  document.getElementById('f').addEventListener('submit', async ev => {
+    ev.preventDefault(); const fd = new FormData(ev.target), miss = [];
+    ['liked', 'confusing'].forEach((k, i) => { if (!String(fd.get(k) || '').trim()) miss.push('o' + (i + 1)); });
+    if (miss.length) return bad(miss, 'Please answer the first two questions.');
+    S.open = { liked: String(fd.get('liked')).trim(), confusing: String(fd.get('confusing')).trim(), change: String(fd.get('change') || '').trim() };
+    persist();
+    const payload = { type: 'user', participant: S.id, submittedAt: new Date().toISOString(), facilitator: S.facilitator, setting: S.setting,
+      background: S.background, order: S.order, tasks: S.tasks, sus: S.sus, susScore: C.susScore(S.sus), open: S.open };
+    const btn = document.getElementById('send'); btn.disabled = true; btn.textContent = 'Sending…';
+    let ok = false, why = '';
+    try {
+      const r = await fetch('/api/submit-user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      ok = r.ok; if (!ok) { const t = (await r.text()).trim(); why = t.startsWith('<') ? `Server error (${r.status}).` : t.slice(0, 200); }
+    } catch (e) { why = 'Could not reach the server.'; }
+    if (ok) { S.stage = 'done'; persist(); render(); return; }
+    btn.disabled = false; btn.textContent = 'Submit my answers';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    document.getElementById('result').innerHTML = `<div class="msg warn"><b>Your answers could not be saved online.</b> ${E.esc(why)}<br>Please download them and give the file to the facilitator.<p style="margin:12px 0 0"><a class="btn" download="participant-${E.esc(S.id)}.json" href="${url}">Download my answers</a></p></div>`;
+  });
+}
+
+function done() {
+  frame(`<div class="card done-card"><div class="big">✓</div><h1>Thank you, that's everything</h1>
+  <p class="lead" style="margin:0 auto 22px">Your answers are saved. They help us improve these designs.</p>
+  <button class="btn sec" id="next">Start a new participant session</button></div>`);
+  document.getElementById('next').addEventListener('click', () => { S = fresh(); persist(); render(); });
+}
+
+function render() {
+  if (S.stage === 'welcome') welcome(); else if (S.stage === 'task') task(); else if (S.stage === 'sus') sus(); else if (S.stage === 'open') openQs(); else done();
+}
+render();
+}
+</script>
+</body>
+</html>

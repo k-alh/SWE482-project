@@ -4,62 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Expert Evaluation · Flawed Flows</title>
+<title>Usability Evaluation · Flawed Flows</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<main class="wrap" id="main"></main>
-<footer class="foot">SWE482 Human-Computer Interaction · Heuristic evaluation based on Nielsen's 10 usability heuristics</footer>
+<main class="wrap">
+  <h1 style="margin-top:12px">Help us test three redesigned websites</h1>
+  <p class="lead">This study checks our redesigns of Webook ticket booking and stc plan subscription. It's the prototype being tested, not you.</p>
+  <h2>Which describes you?</h2>
+  <div class="grid" style="margin-top:12px">
+    <a class="pick" href="/user.html"><span class="av" style="background:#e7f6ec;color:#15803d">👤</span><span style="flex:1">
+      <b>I'm a participant</b>
+      <span class="sub">Try 3 short tasks on the prototype, then answer a few questions.</span>
+      <span class="sub">About 15–20 minutes · best on a laptop</span></span></a>
+    <a class="pick" href="/experts.html"><span class="av">🧑‍💻</span><span style="flex:1">
+      <b>I'm on the team (expert)</b>
+      <span class="sub">Khalid, Ammar or Abdulelah: heuristic evaluation of the prototypes you didn't design.</span>
+      <span class="sub">About 15 minutes per prototype</span></span></a>
+  </div>
+  <p class="meta" style="margin-top:22px"><a href="/results.html">Results (team only)</a></p>
+</main>
+<footer class="foot">SWE482 Human-Computer Interaction · King Saud University</footer>
 <script src="/assets/data.js"></script>
 <script src="/assets/ui.js"></script>
-<script>
-{
-const E = window.EVAL, U = window.UI, m = document.getElementById('main');
-const me = E.param('expert');
-U.topbar(me);
-
-function pickExpert(st) {
-  m.innerHTML = `${U.stepper(0)}
-  <h1>Heuristic evaluation of the redesigned flows</h1>
-  <p class="lead">Each of us evaluates the two prototypes we did not design, using Nielsen's 10 usability heuristics. Each prototype takes about 15 minutes.</p>
-  <div class="overall"><b>Team progress</b><div class="track"><i style="width:${st.done.size / 6 * 100}%"></i></div><b>${st.done.size} of 6 evaluations</b></div>
-  <h2 style="margin-top:8px">Who are you?</h2>
-  <div class="grid" style="margin-top:12px">${Object.entries(E.experts).map(([id, e]) => {
-    const n = E.allowed(id).filter(f => st.done.has(id + '|' + f)).length;
-    return `<a class="pick" href="/?expert=${id}"><span class="av">${E.esc(e.name[0])}</span><span style="flex:1">
-      <b>${E.esc(e.name)}</b>
-      <span class="sub">Designed ${E.esc(E.flows[e.made].short)}</span>
-      <span class="sub">Evaluates ${E.allowed(id).map(f => E.esc(E.flows[f].short)).join(' and ')}</span>
-      <span class="mini"><span class="track"><i style="width:${n / 2 * 100}%"></i></span>${n} of 2 done</span></span></a>`;
-  }).join('')}</div>
-  <p class="meta" style="margin-top:20px"><a href="/results.html">See the results so far</a></p>`;
-}
-
-function pickFlow(st) {
-  const ex = E.experts[me], mine = E.allowed(me), n = mine.filter(f => st.done.has(me + '|' + f)).length;
-  m.innerHTML = `${U.stepper(1)}
-  <h1>Hi ${E.esc(ex.name)}, choose a prototype</h1>
-  <p class="lead">You designed ${E.esc(E.flows[ex.made].short)}, so you'll evaluate the other two. They can be done in any order.</p>
-  <div class="overall">${U.ring(n, 2, 44)}<b>Your progress</b><div class="track"><i style="width:${n / 2 * 100}%"></i></div><b>${n} of 2 submitted</b></div>
-  <div class="grid">${mine.map(f => {
-    const fl = E.flows[f], done = st.done.has(me + '|' + f);
-    return `<div class="card flow">
-      <div class="thumb"><img src="/assets/thumb-${f}.jpg" alt="First screen of the ${E.esc(fl.short)} prototype"></div>
-      <div class="top"><span class="chip ${f === 'webook' ? 'wb' : 'st'}">${E.esc(fl.short)}</span>${done ? '<span class="chip done">✓ Submitted</span>' : '<span class="chip todo">Not started</span>'}</div>
-      <h2>${E.esc(fl.title)}</h2>
-      <p class="meta" style="margin:0">${E.esc(fl.screens)}</p>
-      <a class="btn${done ? ' sec' : ''} full" href="/scenario.html?expert=${me}&flow=${f}">${done ? 'Evaluate again' : 'Start evaluation →'}</a>
-    </div>`;
-  }).join('')}</div>
-  ${n === 2 ? '<div class="msg ok" style="margin-top:18px"><b>All done, thank you.</b> Both of your evaluations are in. <a href="/results.html">See the results</a></div>' : ''}`;
-}
-
-U.status().then(st => {
-  if (E.experts[me]) pickFlow(st); else pickExpert(st);
-});
-}
-</script>
+<script>window.UI.topbar('');</script>
 </body>
 </html>
